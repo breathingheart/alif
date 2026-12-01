@@ -10,3 +10,4 @@ tfplans/
 
 
 Connection_Test.sh
+!prod.tfvars
