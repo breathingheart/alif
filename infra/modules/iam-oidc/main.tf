@@ -16,10 +16,11 @@ resource "aws_iam_openid_connect_provider" "github" {
 locals {
   # GitHub's subject claim. The first value is set by a job that uses the
   # "production" environment, so the manual approval gate applies. The second is
-  # the main branch, used by the plan job.
+  # the main branch, used by the plan job; the third allows pull-request checks.
   allowed_subjects = [
     "repo:${var.github_repo}:environment:production",
     "repo:${var.github_repo}:ref:refs/heads/main",
+    "repo:${var.github_repo}:pull_request",
   ]
 }
 
