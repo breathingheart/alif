@@ -7,3 +7,6 @@ prod.tfplan
 tfplans/
 .terraform/
 *.tfvars
+
+
+Connection_Test.sh

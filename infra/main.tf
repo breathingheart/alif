@@ -9,11 +9,11 @@ terraform {
   }
 
   backend "s3" {
-    bucket         = "alif-tfstate-292743064473"
-    key            = "prod/terraform.tfstate"
-    region         = "ap-southeast-2"
-    use_lockfile   = true
-    encrypt        = true
+    bucket       = "alif-tfstate-292743064473"
+    key          = "prod/terraform.tfstate"
+    region       = "ap-southeast-2"
+    use_lockfile = true
+    encrypt      = true
   }
 }
 
@@ -69,8 +69,6 @@ module "backend" {
   instance_type        = var.instance_type
   app_port             = var.app_port
   health_check_path    = var.health_check_path
-  app_repo_url         = var.app_repo_url
-  app_repo_branch      = var.app_repo_branch
 }
 
 module "frontend" {

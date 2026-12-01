@@ -37,11 +37,3 @@ variable "app_port" {
 variable "health_check_path" {
   type = string
 }
-
-variable "app_repo_url" {
-  type = string
-}
-
-variable "app_repo_branch" {
-  type = string
-}

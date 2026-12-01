@@ -7,8 +7,6 @@ terraform {
   }
 }
 
-data "aws_region" "current" {}
-
 # Latest Amazon Linux 2023 image, published by AWS in SSM Parameter Store.
 data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
@@ -192,21 +190,10 @@ resource "aws_instance" "app" {
     http_tokens = "required"
   }
 
-  user_data = templatefile("${path.module}/templates/user_data.sh.tftpl", {
-    repo_url    = var.app_repo_url
-    repo_branch = var.app_repo_branch
-    app_port    = var.app_port
-    secret_arn  = var.db_secret_arn
-    region      = data.aws_region.current.name
-  })
-
-  # Replace instances when the boot script changes. Both are replaced at once,
-  # so plan this during a quiet window until a rolling strategy is added.
-  user_data_replace_on_change = true
-
-  # Don't replace servers every time AWS publishes a new AMI.
+  # Servers are configured after launch by the deploy script (SSM Run Command).
+  # Ignoring these attributes keeps Terraform from changing or replacing them.
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, user_data, user_data_base64, user_data_replace_on_change]
   }
 
   tags = {
