@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euxo pipefail
+
+# Packages: git to fetch the code, jq to read the secret, Node.js 20 for the API.
+dnf install -y git jq nodejs20
+
+# A system user that runs the API. It has no login shell.
+id alif >/dev/null 2>&1 || useradd --system --home-dir /opt/alif-src --shell /sbin/nologin alif
+
+# Fetch the code and install dependencies.
+rm -rf /opt/alif-src
+git clone --depth 1 --branch "${repo_branch}" "${repo_url}" /opt/alif-src
+cd /opt/alif-src/backend
+npm install --omit=dev
+chown -R alif:alif /opt/alif-src
+
+# Read the database connection details from Secrets Manager.
+SECRET=$(aws secretsmanager get-secret-value --region "${region}" --secret-id "${secret_arn}" --query SecretString --output text)
+
+cat > /etc/alif.env <<EOF
+PORT=${app_port}
+DB_HOST=$(echo "$SECRET" | jq -r .host)
+DB_PORT=$(echo "$SECRET" | jq -r .port)
+DB_NAME=$(echo "$SECRET" | jq -r .dbname)
+DB_USER=$(echo "$SECRET" | jq -r .username)
+DB_PASSWORD=$(echo "$SECRET" | jq -r .password)
+DB_SSL=true
+EOF
+chmod 600 /etc/alif.env
+
+# Run the API as a service that restarts on failure. The database may not be
+# reachable on the first try, so Restart=always keeps retrying.
+cat > /etc/systemd/system/alif-api.service <<'UNIT'
+[Unit]
+Description=ALIF API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=alif
+Group=alif
+WorkingDirectory=/opt/alif-src/backend
+EnvironmentFile=/etc/alif.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now alif-api
