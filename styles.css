@@ -189,3 +189,9 @@ body {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+.grid-message {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  padding: 2rem 0;
+}

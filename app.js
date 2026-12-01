@@ -1,65 +1,98 @@
-// Replace each driveFileId with the file ID from your Google Drive share link.
-const PRODUCTS = [
-  {
-    id: 1,
-    name: "Ivory Cotton Straight Kurta",
-    category: "Kurtas",
-    price: "₹2,499",
-    driveFileId: "REPLACE_WITH_DRIVE_FILE_ID_1",
-  },
-  {
-    id: 2,
-    name: "Sand Linen Co-ord Set",
-    category: "Sets",
-    price: "₹3,899",
-    driveFileId: "REPLACE_WITH_DRIVE_FILE_ID_2",
-  },
-  {
-    id: 3,
-    name: "Midnight Midi Dress",
-    category: "Dresses",
-    price: "₹3,299",
-    driveFileId: "REPLACE_WITH_DRIVE_FILE_ID_3",
-  },
-];
-
-function getDriveImageUrl(fileId) {
-  return `https://lh3.googleusercontent.com/d/${fileId}`;
-}
+const API_URL = "/api/products";
+const EMAIL = "hello@alifbyalishaaltaf.com";
 
 const gridEl = document.getElementById("product-grid");
 const filterContainer = document.getElementById("category-filters");
 
-function renderProducts(selectedCategory = "All") {
-  const filtered =
-    selectedCategory === "All"
-      ? PRODUCTS
-      : PRODUCTS.filter((item) => item.category === selectedCategory);
+const CATEGORY_LABELS = {
+  Kurtas: "Kurtas",
+  Sets: "Co-ord Sets",
+  Dresses: "Dresses",
+};
 
-  gridEl.innerHTML = filtered
-    .map((item) => {
-      const imgSrc = getDriveImageUrl(item.driveFileId);
-      const subject = encodeURIComponent(`Order Inquiry: ${item.name} (${item.price})`);
-      return `
-        <article class="product-card">
-          <img
-            src="${imgSrc}"
-            alt="${item.name}"
-            loading="lazy"
-            onerror="this.alt='Image unavailable — check Drive sharing permission'; this.style.opacity='0.5';"
-          />
-          <div class="product-info">
-            <span class="product-category">${item.category}</span>
-            <h4 class="product-title">${item.name}</h4>
-            <p class="product-price">${item.price}</p>
-            <a class="inquire-link" href="mailto:hello@alifbyalishaaltaf.com?subject=${subject}">
-              Inquire to order
-            </a>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+const priceFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+// Newest request wins, so a slow earlier response can't overwrite a newer filter.
+let latestRequest = 0;
+
+function driveImageUrl(fileId) {
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`;
+}
+
+function showMessage(text) {
+  const p = document.createElement("p");
+  p.className = "grid-message";
+  p.textContent = text;
+  gridEl.replaceChildren(p);
+}
+
+function buildCard(item) {
+  const article = document.createElement("article");
+  article.className = "product-card";
+
+  const img = document.createElement("img");
+  img.src = driveImageUrl(item.drive_file_id);
+  img.alt = item.name;
+  img.loading = "lazy";
+  img.addEventListener("error", () => {
+    img.alt = "Image unavailable";
+    img.style.opacity = "0.5";
+  });
+
+  const info = document.createElement("div");
+  info.className = "product-info";
+
+  const category = document.createElement("span");
+  category.className = "product-category";
+  category.textContent = CATEGORY_LABELS[item.category] || item.category;
+
+  const title = document.createElement("h4");
+  title.className = "product-title";
+  title.textContent = item.name;
+
+  const price = document.createElement("p");
+  price.className = "product-price";
+  price.textContent = priceFormatter.format(Number(item.price));
+
+  const subject = `Order Inquiry: ${item.name} (${priceFormatter.format(Number(item.price))})`;
+  const link = document.createElement("a");
+  link.className = "inquire-link";
+  link.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}`;
+  link.textContent = "Inquire to order";
+
+  info.append(category, title, price, link);
+  article.append(img, info);
+  return article;
+}
+
+async function loadProducts(category) {
+  const requestId = ++latestRequest;
+  showMessage("Loading collection…");
+
+  const url = category === "All" ? API_URL : `${API_URL}?category=${encodeURIComponent(category)}`;
+
+  try {
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const items = await res.json();
+
+    if (requestId !== latestRequest) return; // a newer filter was clicked meanwhile
+
+    if (items.length === 0) {
+      showMessage("No pieces in this category yet.");
+      return;
+    }
+    gridEl.replaceChildren(...items.map(buildCard));
+  } catch (err) {
+    console.error(err);
+    if (requestId === latestRequest) {
+      showMessage("We couldn't load the collection. Please try again shortly.");
+    }
+  }
 }
 
 filterContainer.addEventListener("click", (event) => {
@@ -68,7 +101,7 @@ filterContainer.addEventListener("click", (event) => {
 
   document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
   btn.classList.add("active");
-  renderProducts(btn.dataset.category);
+  loadProducts(btn.dataset.category);
 });
 
-renderProducts();
+loadProducts("All");
