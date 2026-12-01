@@ -1,0 +1,9 @@
+
+# Terraform sensitive files
+*.tfstate
+*.tfstate.*
+*.tfplan
+prod.tfplan
+tfplans/
+.terraform/
+*.tfvars
