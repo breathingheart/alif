@@ -42,14 +42,6 @@ variable "health_check_path" {
   type = string
 }
 
-variable "app_repo_url" {
-  type = string
-}
-
-variable "app_repo_branch" {
-  type = string
-}
-
 variable "db_name" {
   type = string
 }
